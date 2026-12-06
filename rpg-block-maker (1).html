@@ -1,0 +1,226 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPGブロックメーカー</title>
+<style>
+:root{--bg:#1d2130;--p:#292e45;--t:#e8ebf5}
+*{box-sizing:border-box}body{margin:0;font:13px system-ui,"Hiragino Sans","Yu Gothic",sans-serif;background:var(--bg);color:var(--t);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;gap:5px;padding:6px 10px;background:#141725;align-items:center;flex-wrap:wrap}
+button{font:inherit;background:#3b4268;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer}button:hover{filter:brightness(1.25)}
+button.g{background:#2e9d5b}button.r{background:#c24a4a}button.on{outline:2px solid #ffd34d}
+main{flex:1;display:flex;min-height:0}
+#pal{width:210px;overflow:auto;background:var(--p);padding:6px}
+#ws{flex:1;overflow:auto;padding:10px;background:#232839}#ws h3{margin:0 0 10px;font-size:14px}#ws small{opacity:.6;font-weight:400}
+#rt{width:470px;overflow:auto;background:var(--p);padding:8px}
+#cv{width:100%;border-radius:8px;background:#000;display:block;touch-action:none}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+input,select{font:inherit;border:0;border-radius:6px;padding:3px 6px;background:#fff;color:#222}
+.blk{--c:#888}.bh{background:var(--c);color:#fff;padding:5px 8px;border-radius:6px;display:flex;align-items:center;gap:4px;cursor:grab;box-shadow:0 2px 0 #0004;flex-wrap:wrap;margin:1px 0}
+.hat>.bh{border-radius:16px 16px 6px 6px;padding-top:8px}
+.bh input,.bh select{padding:1px 6px;border-radius:10px;min-width:28px;max-width:200px}.lb{flex:1}
+.x{padding:0 5px!important;background:#0004!important;opacity:.6}.bh2{background:var(--c);color:#fff;padding:2px 8px;border-radius:4px;margin:1px 0}
+.ls{margin-left:10px;padding-left:6px;border-left:6px solid var(--c)}
+.dz{height:5px;border-radius:3px}.dz.on{height:18px;background:#fff5}
+.sc{display:inline-block;vertical-align:top;margin:0 16px 18px 0;min-width:210px}
+.pi{margin:3px 0}.pi input,.pi select{pointer-events:none}.pi .bh{cursor:pointer}.pi .x{display:none}
+#pal h4{margin:10px 0 3px;font-size:12px;opacity:.85}
+.ob{padding:4px 8px;border-radius:6px;cursor:pointer;display:flex;gap:6px;align-items:center}.ob:hover{background:#fff1}.ob.s{background:#4c6fff55}.ob span{flex:1}
+#dp{display:none;justify-content:space-between;margin-top:6px}#dp button{width:48px;height:42px;font-size:18px}
+.t{width:34px;height:34px;padding:0;font-size:16px}
+dialog{background:var(--p);color:var(--t);border:1px solid #fff4;border-radius:10px;min-width:320px}
+#tip{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000c;padding:8px 16px;border-radius:20px;display:none;z-index:9}
+@media(max-width:1000px){body{overflow:auto;height:auto}main{flex-direction:column}#pal,#rt{width:100%}#pal{max-height:200px}#ws{min-height:320px}}
+</style></head><body>
+<header><b>🧱 RPGブロックメーカー</b>
+<button class=g id=bp>▶ 実行</button><button class=r id=bs>■ 停止</button>
+<button id=b1>💾 保存</button><button id=b2>📂 読込</button><button id=b3>⬇ JSON</button><button id=b4>⬆ JSON</button><button id=b5>🌐 HTML出力</button><button id=b6>↶ 元に戻す</button><button id=b7>🎮 サンプル</button><button id=b8>🆕 新規</button><button id=bq>⚡ 一時保存</button><button id=br>⚡ 一時復元</button><button id=ba>📁 素材</button><button id=bz class=g>📦 ZIP出力</button><button id=b9>❓</button>
+<input type=file id=fi accept=".json" hidden></header>
+<main><div id=pal></div><div id=ws></div>
+<div id=rt><canvas id=cv></canvas>
+<div id=dp><div><button data-k=ArrowLeft>◀</button> <button data-k=ArrowUp>▲</button> <button data-k=ArrowDown>▼</button> <button data-k=ArrowRight>▶</button></div><button data-k=Space>A</button></div>
+<div class=row id=tb></div>
+<div class=row>題名<input id=ti size=12> HP<input id=hp type=number style="width:50px"> 背景<select id=pb></select> 幅<input id=mw type=number style="width:50px"> 高<input id=mh type=number style="width:50px"></div>
+<div class=row><select id=pre></select><button id=ao>＋ オブジェクト追加</button></div>
+<div id=ol></div><div class=row id=pp></div></div></main>
+<datalist id=vl></datalist><dialog id=dg><b>保存データ</b><div id=dgb></div><div class=row><button id=dc>閉じる</button></div></dialog><dialog id=ag><b>素材 (画像・音楽)</b><div class=row><button id=ai>＋ 追加</button><small>png/jpg/gif/webp・mp3/ogg/wav</small></div><div id=agb></div><div class=row><button id=ac>閉じる</button></div></dialog><input type=file id=af accept="image/*,audio/*" multiple hidden><div id=tip></div>
+<script>
+function Engine(cv,P,O){O=O||{};const T=32,W=P.w,H=P.h,ctx=cv.getContext('2d'),TC=['#5fa04e','#6d6d7c','#3a78c8','#c9a66b','#2f6b3a','#8a5a2b'],TE=['','🧱','🌊','','🌲','🚪'],SOL=[0,1,1,0,1,1];
+cv.width=W*T;cv.height=H*T;
+const map=P.map.slice(),vars={},objs=O.edit?P.objs:P.objs.map(o=>({...o,vis:1,f:[0,1],R:new Set()}));
+let hp=P.hp,fin=0,dlg=0,alive=1,keys={},notes=[],raf=0,last=0,AC,bgn=P.bg,bgm=0;const pl=objs[0],IM=O.IM||{},AS=P.as||{},img=n=>{const a=AS[n];if(!a||a.t!='i')return;let i=IM[n];if(!i){i=IM[n]=new Image();i.onload=()=>O.re&&O.re();i.src=a.d}return i.complete&&i.naturalWidth?i:0},snd=(n,l)=>{const a=AS[n];if(!a||a.t!='a')return;const u=new Audio(a.d);u.loop=l;u.volume=l?.5:.9;u.play().catch(()=>0);return u};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),V=x=>x===''||isNaN(x)?x:+x,AF=Object.getPrototypeOf(async function(){}).constructor;
+const tpl=s=>String(s).replace(/\{(.+?)\}/g,(_,k)=>k=='HP'?hp:(vars[k]??0));
+const get=(o,n)=>n=='HP'?hp:n=='距離'?Math.abs(o.x-pl.x)+Math.abs(o.y-pl.y):n=='x'?o.x:n=='y'?o.y:(vars[n]??0);
+const cmp=(o,a)=>{const l=V(get(o,a[0])),r=V(a[2]);return a[1]=='='?l==r:a[1]=='>'?l>r:a[1]=='<'?l<r:l!=r};
+const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r)};
+const wrap=(t,mw)=>{const L=[];let s='';for(const c of t){if(c=='\n'||ctx.measureText(s+c).width>mw){L.push(s);s=c=='\n'?'':c}else s+=c}L.push(s);return L};
+const beep=n=>{try{AC=AC||new AudioContext();const f={'ピ':[880],'ポ':[660,880],'ジャン':[523,659,784],'ダメージ':[140]}[n]||[440],t=AC.currentTime;f.forEach((q,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=n=='ダメージ'?'square':'sine';o.frequency.value=q;g.gain.setValueAtTime(.12,t+i*.08);g.gain.exponentialRampToValueAtTime(.001,t+i*.08+.25);o.connect(g);g.connect(AC.destination);o.start(t+i*.08);o.stop(t+i*.08+.3)})}catch(e){}};
+const draw=()=>{ctx.textAlign='center';ctx.textBaseline='middle';const bi=img(bgn);if(bi)ctx.drawImage(bi,0,0,W*T,H*T);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=map[y*W+x];if(!(bi&&t==0)){ctx.fillStyle=TC[t]||'#000';ctx.fillRect(x*T,y*T,T,T)}if(t==0&&!bi&&(x+y)%2){ctx.fillStyle='rgba(255,255,255,.05)';ctx.fillRect(x*T,y*T,T,T)}
+if(TE[t]){ctx.font='26px serif';ctx.fillStyle='#fff';ctx.fillText(TE[t],x*T+16,y*T+18)}
+if(O.edit){ctx.strokeStyle='rgba(255,255,255,.12)';ctx.strokeRect(x*T,y*T,T,T)}}
+objs.forEach((o,i)=>{if(!o.vis&&!O.edit)return;const im=img(o.img);ctx.font='26px serif';ctx.fillStyle='#fff';if(im)ctx.drawImage(im,o.x*T,o.y*T,T,T);else ctx.fillText(o.e,o.x*T+16,o.y*T+18);if(O.edit&&i==O.sel){ctx.strokeStyle='#ffd34d';ctx.lineWidth=2;ctx.strokeRect(o.x*T+1,o.y*T+1,T-2,T-2);ctx.lineWidth=1}});
+if(O.edit)return;
+ctx.font='bold 14px sans-serif';ctx.textAlign='left';const hs='❤ '+hp+'　'+Object.entries(vars).filter(e=>e[0]!='答え').map(e=>e[0]+':'+e[1]).join('  ');
+ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,ctx.measureText(hs).width+16,24);ctx.fillStyle='#fff';ctx.fillText(hs,8,13);
+notes=notes.filter(n=>n.u>Date.now());ctx.textAlign='center';notes.forEach((n,i)=>{const w=ctx.measureText(n.t).width+24;ctx.fillStyle='rgba(0,0,0,.7)';rr(W*T/2-w/2,34+i*28,w,24,12);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(n.t,W*T/2,47+i*28)});
+if(dlg){ctx.textAlign='left';ctx.font='16px sans-serif';const bx=12,bh=130,by=H*T-bh-12,bw=W*T-24;ctx.fillStyle='rgba(12,14,36,.93)';rr(bx,by,bw,bh,12);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=1;
+ctx.fillStyle='#ffd34d';ctx.fillText(dlg.n,bx+16,by+20);dlg.shown=Math.min(dlg.shown+.7,dlg.t.length);ctx.fillStyle='#fff';wrap(dlg.t.slice(0,dlg.shown|0),bw-32).slice(0,4).forEach((l,i)=>ctx.fillText(l,bx+16,by+50+i*24));
+if(dlg.o&&dlg.shown>=dlg.t.length){const x=W*T-230,y0=by-16-dlg.o.length*30;ctx.fillStyle='rgba(12,14,36,.93)';rr(x,y0,218,dlg.o.length*30+8,10);ctx.fill();ctx.fillStyle='#fff';dlg.o.forEach((s,i)=>ctx.fillText((i==dlg.s?'▶ ':'　')+s,x+12,y0+22+i*30))}}
+if(fin){ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,0,W*T,H*T);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 44px sans-serif';ctx.fillText(fin=='clear'?'🏆 GAME CLEAR':'☠ GAME OVER',W*T/2,H*T/2-10);ctx.font='16px sans-serif';ctx.fillText('決定キー / クリックでもう一度',W*T/2,H*T/2+34)}};
+if(O.edit){draw();return{}}
+const end=t=>{if(!fin){fin=t;dlg=0;beep(t=='clear'?'ジャン':'ダメージ')}};
+const say=async(o,t)=>{while(dlg)await sleep(50);return new Promise(r=>dlg={n:o.e+' '+o.n,t:tpl(t),shown:0,res:r,s:0})};
+const ask=async(o,a)=>{while(dlg)await sleep(50);return new Promise(r=>dlg={n:o.e+' '+o.n,t:tpl(a[0]),shown:0,res:r,s:0,o:a.slice(1).filter(x=>x)})};
+const fire=(ty,o,arg)=>(o?[o]:objs).forEach(q=>q.s.forEach((s,i)=>{const h=s[0];if(h&&h.t==ty&&((ty!='key'&&ty!='msg')||h.a[0]==arg)&&!q.R.has(i)){q.R.add(i);ex(q,s.slice(1)).catch(()=>0).finally(()=>q.R.delete(i))}}));
+const mv=(o,dx,dy)=>{const x=o.x+dx,y=o.y+dy;if(x<0||y<0||x>=W||y>=H||SOL[map[y*W+x]])return 0;const t=objs.find(q=>q!==o&&q.vis&&q.x==x&&q.y==y);
+if(o===pl){if(t&&t.solid){fire('touch',t);return 0}}else if(pl.x==x&&pl.y==y){fire('touch',o);return 0}else if(t&&t.solid)return 0;
+o.x=x;o.y=y;if(o===pl)objs.forEach(q=>{if(q!==pl&&q.vis&&q.x==x&&q.y==y)fire('touch',q)});return 1};
+const G={say:t=>say(pl,t),vars,hp:()=>hp,setHp:n=>{hp=n;if(hp<=0)end('over')},toast:t=>notes.push({t:String(t),u:Date.now()+2500}),tile:(x,y,t)=>map[y*W+x]=t,beep,sleep,clear:()=>end('clear'),over:()=>end('over')};
+async function ex(o,L){for(const b of L||[]){if(!alive||fin)throw 0;const a=b.a||[];switch(b.t){
+case'move':{const d={'↑':[0,-1],'↓':[0,1],'←':[-1,0],'→':[1,0]}[a[0]];for(let i=0;i<+a[1];i++){o.f=d;mv(o,d[0],d[1]);await sleep(120)}break}
+case'goto':o.x=+a[0];o.y=+a[1];break;
+case'chase':for(let i=0;i<+a[0];i++){const dx=pl.x-o.x,dy=pl.y-o.y;Math.abs(dx)>Math.abs(dy)?mv(o,Math.sign(dx),0):mv(o,0,Math.sign(dy));await sleep(120)}break;
+case'wander':for(let i=0;i<+a[0];i++){const d=[[0,1],[0,-1],[1,0],[-1,0]][Math.random()*4|0];mv(o,d[0],d[1]);await sleep(120)}break;
+case'say':await say(o,a[0]);break;
+case'ask':vars['答え']=1+await ask(o,a);break;
+case'emoji':o.e=a[0];break;case'show':o.vis=1;break;case'hide':o.vis=0;break;
+case'wait':await sleep(+a[0]*1000);break;
+case'repeat':for(let i=0;i<+a[0];i++){await ex(o,b.c);await sleep(8)}break;
+case'forever':for(;;){await ex(o,b.c);await sleep(16)}
+case'if':if(cmp(o,a))await ex(o,b.c);break;
+case'ifelse':await ex(o,cmp(o,a)?b.c:b.e);break;
+case'stop':throw 1;
+case'send':fire('msg',0,a[0]);break;
+case'set':vars[a[0]]=V(a[1]);break;
+case'add':vars[a[0]]=(+vars[a[0]]||0)+(+a[1]);break;
+case'hp':G.setHp(hp+(+a[0]));break;
+case'toast':G.toast(tpl(a[0]));break;
+case'snd':beep(a[0]);break;
+case'tile':map[+a[1]*W+ +a[0]]=parseInt(a[2]);break;
+case'clear':end('clear');break;case'over':end('over');break;
+case'img':o.img=a[0]=='(なし)'?0:a[0];break;case'bg':bgn=a[0]=='(なし)'?0:a[0];break;
+case'bgm':bgm&&bgm.pause();bgm=snd(a[0],1);break;case'bgmstop':bgm&&bgm.pause();break;case'se':snd(a[0],0);break;
+case'rnd':vars[a[0]]=+a[1]+Math.floor(Math.random()*(+a[2]-+a[1]+1));break;
+case'while':while(cmp(o,a)){if(!alive||fin)throw 0;await ex(o,b.c);await sleep(16)}break;
+case'until':while(!cmp(o,a)){if(!alive||fin)throw 0;await sleep(50)}break;
+case'gsave':try{localStorage.setItem('rpg_'+P.title,JSON.stringify({v:vars,h:hp,x:pl.x,y:pl.y}));G.toast('💾 セーブしました')}catch(e){}break;
+case'gload':try{const s=JSON.parse(localStorage.getItem('rpg_'+P.title));Object.assign(vars,s.v);hp=s.h;pl.x=s.x;pl.y=s.y;G.toast('📂 ロードしました')}catch(e){G.toast('セーブデータなし')}break;
+case'js':await new AF('vars','me','pl','g',a[0])(vars,o,pl,G);break}}}
+const act=k=>{if(fin){if(k=='Enter'||k=='Space')O.restart&&O.restart();return}
+if(dlg){if(dlg.o){if(k=='ArrowUp')dlg.s=(dlg.s+dlg.o.length-1)%dlg.o.length;if(k=='ArrowDown')dlg.s=(dlg.s+1)%dlg.o.length}
+if(k=='Space'||k=='Enter'||k=='z'){if(dlg.shown<dlg.t.length)dlg.shown=dlg.t.length;else{const d=dlg;dlg=0;d.res(d.s)}}return}
+if(k=='Space'||k=='Enter'){const tk=q=>q!==pl&&q.vis&&q.s.some(s=>s[0]&&s[0].t=='talk'),t=objs.find(q=>tk(q)&&q.x==pl.x+pl.f[0]&&q.y==pl.y+pl.f[1])||objs.find(q=>tk(q)&&Math.abs(q.x-pl.x)+Math.abs(q.y-pl.y)==1);if(t)fire('talk',t)}
+fire('key',0,k)};
+const kd=e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key==' '?'Space':e.key;if(k.startsWith('Arrow')||k=='Space')e.preventDefault();if(!e.repeat){keys[k]=1;act(k)}},ku=e=>{keys[e.key==' '?'Space':e.key]=0},pd=()=>{if(dlg||fin)act('Enter')};
+addEventListener('keydown',kd);addEventListener('keyup',ku);cv.addEventListener('pointerdown',pd);
+const loop=t=>{if(!alive)return;if(!dlg&&!fin&&t-last>130){const k=keys,d=k.ArrowUp||k.w?[0,-1]:k.ArrowDown||k.s?[0,1]:k.ArrowLeft||k.a?[-1,0]:k.ArrowRight||k.d?[1,0]:0;if(d){pl.f=d;mv(pl,d[0],d[1]);last=t}}draw();raf=requestAnimationFrame(loop)};
+raf=requestAnimationFrame(loop);fire('start');
+return{press(k,d){keys[k]=d;if(d)act(k)},stop(){alive=0;bgm&&bgm.pause();cancelAnimationFrame(raf);removeEventListener('keydown',kd);removeEventListener('keyup',ku);cv.removeEventListener('pointerdown',pd)}}}
+
+/* ===== エディタ ===== */
+const $=s=>document.querySelector(s),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const DIRS=['↑','↓','←','→'],KEYS=['Space','Enter','z','x','c','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'],TILES=['0 草','1 壁','2 水','3 床','4 木','5 扉'],CMP=['=','>','<','≠'],SND=['ピ','ポ','ジャン','ダメージ'],TC=['#5fa04e','#6d6d7c','#3a78c8','#c9a66b','#2f6b3a','#8a5a2b'],TE=['🌱','🧱','🌊','▫','🌲','🚪'];
+const CATS={ev:['イベント','#e0a526'],mo:['動き','#4c97ff'],lk:['見た目・会話','#9a66ff'],ct:['制御','#e89a14'],vr:['変数','#ff7f1a'],gm:['ゲーム','#3fb865'],js:['上級者(JS)','#667']};
+const B={};
+[['start','ev','🚩 ゲーム開始時',[],'h'],['key','ev','⌨ {0} キーを押したとき',['Space'],'h',{0:KEYS}],['talk','ev','💬 話しかけられたとき',[],'h'],['touch','ev','💥 プレイヤーが触れたとき',[],'h'],['msg','ev','📨 合図 {0} を受け取ったとき',['合図1'],'h'],
+['move','mo','{0} へ {1} 歩動く',['→',1],0,{0:DIRS}],['goto','mo','x {0} y {1} へ移動',[1,1]],['chase','mo','プレイヤーへ {0} 歩近づく',[1]],['wander','mo','ランダムに {0} 歩動く',[1]],
+['say','lk','💬 {0} と言う',['こんにちは!']],['ask','lk','❓ {0} 選択肢 {1} / {2} / {3}',['どうする?','はい','いいえ','']],['emoji','lk','見た目を {0} にする',['🙂']],['show','lk','表示する',[]],['hide','lk','隠す',[]],
+['wait','ct','{0} 秒待つ',[1]],['repeat','ct','{0} 回繰り返す',[3],'c'],['forever','ct','ずっと繰り返す',[],'c'],['if','ct','もし {0} {1} {2} なら',['HP','>',0],'c',{1:CMP},[0]],['ifelse','ct','もし {0} {1} {2} なら',['HP','>',0],'e',{1:CMP},[0]],['stop','ct','このスクリプトを止める',[]],['send','ct','📨 合図 {0} を送る',['合図1']],
+['set','vr','{0} を {1} にする',['ゴールド',0],0,0,[0]],['add','vr','{0} を {1} 増やす',['ゴールド',1],0,0,[0]],
+['hp','gm','❤ HPを {0} 変える',[-1]],['toast','gm','📢 {0} と通知',['メッセージ {ゴールド}']],['snd','gm','🔊 {0} の音',['ピ'],0,{0:SND}],['tile','gm','マップ x {0} y {1} を {2} にする',[1,1,'3 床'],0,{2:TILES}],['clear','gm','🏆 ゲームクリア',[]],['over','gm','☠ ゲームオーバー',[]],
+['img','lk','画像を {0} にする',['(なし)'],0,{0:'IMG'}],['bg','lk','背景画像を {0} にする',['(なし)'],0,{0:'IMG'}],['rnd','vr','{0} を {1} 〜 {2} の乱数にする',['ダイス',1,6],0,0,[0]],['while','ct','{0} {1} {2} の間繰り返す',['HP','>',0],'c',{1:CMP},[0]],['until','ct','{0} {1} {2} になるまで待つ',['鍵','>',0],0,{1:CMP},[0]],['bgm','gm','🎵 BGM {0} を流す',['(なし)'],0,{0:'AUD'}],['bgmstop','gm','🎵 BGMを止める',[]],['se','gm','🔔 音声 {0} を鳴らす',['(なし)'],0,{0:'AUD'}],['gsave','gm','💾 ゲームをセーブ',[]],['gload','gm','📂 ゲームをロード',[]],
+['js','js','🧩 JS: {0}',['await g.say("HP:"+g.hp())'],0,0]].forEach(([t,c,l,a,k,o,v])=>B[t]={t,c,l,a,k,o,v});
+const mk=(t,...a)=>{const d=B[t],b={t,a:a.length?a:d.a.slice()};if(d.k=='c'||d.k=='e')b.c=[];if(d.k=='e')b.e=[];return b};
+const LS={g:k=>{try{return localStorage.getItem(k)}catch(e){}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let P,sel=0,hist=[],mode='t0',drag=null,eng=0,pt=0,AS={},IMC={},SLC={};const an=t=>Object.keys(AS).filter(k=>AS[k].t==t);
+const tip=m=>{const t=$('#tip');t.textContent=m;t.style.display='block';clearTimeout(tip.h);tip.h=setTimeout(()=>t.style.display='none',1800)};
+function lbl(d,b){const f=el('span','lb');d.l.split(/(\{\d\})/).forEach(p=>{const m=p.match(/^\{(\d)\}$/);if(!m){f.append(p);return}const i=+m[1];let x;
+if(d.o&&d.o[i]){x=el('select');(d.o[i]=='IMG'?['(なし)',...an('i')]:d.o[i]=='AUD'?['(なし)',...an('a')]:d.o[i]).forEach(v=>{const o=el('option',0,esc(v));o.value=v;x.append(o)});x.value=b.a[i]}else{x=el('input');x.value=b.a[i];x.size=Math.max(2,String(b.a[i]).length+1);if(d.v&&d.v.includes(i))x.setAttribute('list','vl')}
+x.onchange=()=>{b.a[i]=x.value;ch()};x.oninput=()=>{if(x.size)x.size=Math.max(2,x.value.length+1)};x.onmousedown=e=>e.stopPropagation();f.append(x)});return f}
+const inside=(tl,L)=>tl.some(b=>(b.c&&(b.c===L||inside(b.c,L)))||(b.e&&(b.e===L||inside(b.e,L))));
+function drop(L,i){if(!drag)return;if(drag.pal){if(B[drag.t].k=='h')return void(drag=null);L.splice(i,0,mk(drag.t))}
+else{const{b,L:S,i:si}=drag;if(B[b.t].k=='h')return void(drag=null);const tl=S.slice(si);if(inside(tl,L)||(S==L&&i>=si)){drag=null;return}S.splice(si);L.splice(i,0,...tl)}drag=null;rr()}
+function list(L,nested){const w=el('div',nested?'ls':'sc');const dz=i=>{const z=el('div','dz');z.ondragover=e=>{e.preventDefault();e.stopPropagation();z.classList.add('on')};z.ondragleave=()=>z.classList.remove('on');z.ondrop=e=>{e.preventDefault();e.stopPropagation();drop(L,i)};return z};
+L.forEach((b,i)=>{if(nested||i)w.append(dz(i));w.append(blk(b,L,i))});w.append(dz(L.length));return w}
+function blk(b,L,i){const d=B[b.t],w=el('div','blk'+(d.k=='h'?' hat':'')),h=el('div','bh');w.style.setProperty('--c',CATS[d.c][1]);h.draggable=true;h.append(lbl(d,b));
+const cp=el('button','x','⧉'),x=el('button','x','✕');cp.title='複製';x.title='削除';cp.onclick=()=>{if(d.k=='h')return;L.splice(i+1,0,JSON.parse(JSON.stringify(b)));rr()};x.onclick=()=>{L.splice(i,1);rr()};h.append(cp,x);
+h.ondragstart=e=>{e.stopPropagation();drag={b,L,i};e.dataTransfer.setData('text','x')};w.append(h);
+if(b.c){w.append(list(b.c,1));if(b.e){w.append(el('div','bh2','でなければ'));w.append(list(b.e,1))}}return w}
+function pal(){const p=$('#pal');p.innerHTML='<div style="opacity:.7;font-size:11px">クリックで追加/ドラッグで配置。ここへドロップで削除</div>';
+for(const c in CATS){p.append(el('h4',0,CATS[c][0]));Object.values(B).filter(d=>d.c==c).forEach(d=>{const w=el('div','blk pi'+(d.k=='h'?' hat':'')),h=el('div','bh'),b=mk(d.t);w.style.setProperty('--c',CATS[c][1]);h.draggable=true;h.append(lbl(d,b));
+h.ondragstart=e=>{drag={pal:1,t:d.t};e.dataTransfer.setData('text','x')};h.onclick=()=>{const o=P.objs[sel],n=mk(d.t);if(d.k=='h'||!o.s.length)o.s.push([n]);else o.s[o.s.length-1].push(n);rr()};w.append(h);p.append(w)})}
+p.ondragover=e=>e.preventDefault();p.ondrop=e=>{e.preventDefault();if(drag&&!drag.pal)drag.L.splice(drag.i);drag=null;rr()}}
+const ws=$('#ws');ws.ondragover=e=>e.preventDefault();ws.ondrop=e=>{e.preventDefault();if(!drag)return;let tl;if(drag.pal)tl=[mk(drag.t)];else{if(B[drag.b.t].k=='h')return void(drag=null);tl=drag.L.splice(drag.i)}P.objs[sel].s.push(tl);drag=null;rr()};
+const PRE=[['👩','村人',1],['👹','敵',0],['💎','アイテム',0],['📦','宝箱',1],['🚪','ドア',1],['🐱','動物',0],['⭐','ゴール',0],['🧙','その他',0]];
+function R(){sel=Math.min(sel,P.objs.length-1);P.objs.forEach(q=>q.s=q.s.filter(s=>s.length));const o=P.objs[sel];ws.innerHTML='';ws.append(el('h3',0,`${esc(o.e)} ${esc(o.n)} のスクリプト <small>(ドラッグは下のブロックごと移動)</small>`));o.s.forEach(s=>ws.append(list(s,0)));
+const nm=new Set(['HP','距離','x','y','答え']),wk=L=>L.forEach(b=>{if(b.t=='set'||b.t=='add')nm.add(b.a[0]);b.c&&wk(b.c);b.e&&wk(b.e)});P.objs.forEach(q=>q.s.forEach(wk));$('#vl').innerHTML=[...nm].map(n=>`<option value="${esc(n)}">`).join('');
+const ol=$('#ol');ol.innerHTML='';P.objs.forEach((q,i)=>{const r=el('div','ob'+(i==sel?' s':''),`<span>${esc(q.e)} ${esc(q.n)}${i?'':' (主人公)'}</span><small>(${q.x},${q.y})</small>`);r.onclick=()=>{sel=i;R()};if(i){const x=el('button','r','✕');x.onclick=e=>{e.stopPropagation();if(confirm(q.n+' を削除?')){P.objs.splice(i,1);sel=0;rr()}};r.append(x)}ol.append(r)});
+const pp=$('#pp');pp.innerHTML='名前<input id=pn size=8> 絵文字<input id=pe size=3> <label><input type=checkbox id=ps>通れない(固体)</label> 画像<select id=pi></select>';$('#pi').innerHTML=['(なし)',...an('i')].map(v=>`<option>${esc(v)}</option>`).join('');$('#pi').value=o.img||'(なし)';$('#pi').onchange=e=>{o.img=e.target.value=='(なし)'?0:e.target.value;rr()};$('#pn').value=o.n;$('#pe').value=o.e;$('#ps').checked=!!o.solid;
+$('#pn').onchange=e=>{o.n=e.target.value;rr()};$('#pe').onchange=e=>{o.e=e.target.value||'❓';rr()};$('#ps').onchange=e=>{o.solid=e.target.checked?1:0;ch()};
+$('#pb').innerHTML=['(なし)',...an('i')].map(v=>`<option>${esc(v)}</option>`).join('');$('#pb').value=P.bg||'(なし)';$('#ti').value=P.title;$('#hp').value=P.hp;$('#mw').value=P.w;$('#mh').value=P.h;draw()}
+const draw=()=>{if(!eng)Engine($('#cv'),{...P,as:AS},{edit:1,sel,IM:IMC,re:draw})};
+function ch(){hist.push(JSON.stringify(P));if(hist.length>60)hist.shift();LS.s('rpgbm_a',hist[hist.length-1])}
+const rr=()=>{R();ch()};
+function setP(p){P=p;sel=0;hist=[JSON.stringify(P)];stopG();R();LS.s('rpgbm_a',hist[0])}
+function play(){stopG();eng=Engine($('#cv'),{...P,as:AS},{restart:play,IM:IMC});$('#dp').style.display='flex'}
+function stopG(){if(eng)eng.stop();eng=0;$('#dp').style.display='none';draw()}
+function bindDp(root,get){root.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();get()&&get().press(k,1)};b.onpointerup=b.onpointerleave=()=>get()&&get().press(k,0)})}
+bindDp($('#dp'),()=>eng);
+/* マップ編集 */
+const tb=$('#tb');TILES.forEach((t,i)=>{const b=el('button','t',TE[i]);b.style.background=TC[i];b.title=t;b.onclick=()=>{mode='t'+i;mb()};b.id='m'+i;tb.append(b)});
+const ob=el('button',0,'📍 選択中を配置');ob.id='mo';ob.onclick=()=>{mode='o';mb()};tb.append(ob);
+const mb=()=>{tb.querySelectorAll('button').forEach(b=>b.classList.remove('on'));$(mode=='o'?'#mo':'#m'+mode[1]).classList.add('on')};mb();
+const cv=$('#cv');function paint(e){if(eng)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*P.w|0,y=(e.clientY-r.top)/r.height*P.h|0;if(x<0||y<0||x>=P.w||y>=P.h)return;if(mode=='o'){const o=P.objs[sel];o.x=x;o.y=y}else P.map[y*P.w+x]=+mode[1];draw()}
+cv.onpointerdown=e=>{if(eng)return;pt=1;paint(e)};cv.onpointermove=e=>pt&&paint(e);addEventListener('pointerup',()=>{if(pt){pt=0;rr()}});
+PRE.forEach((p,i)=>{const o=el('option',0,p[0]+' '+p[1]);o.value=i;$('#pre').append(o)});
+$('#ao').onclick=()=>{const p=PRE[$('#pre').value];P.objs.push({n:p[1]+P.objs.length,e:p[0],x:1,y:1,solid:p[2],s:[]});sel=P.objs.length-1;rr()};
+$('#ti').onchange=e=>{P.title=e.target.value;ch()};$('#pb').onchange=e=>{P.bg=e.target.value=='(なし)'?0:e.target.value;rr()};$('#hp').onchange=e=>{P.hp=+e.target.value||1;ch()};
+function rs(){const w=Math.max(5,Math.min(60,+$('#mw').value||20)),h=Math.max(5,Math.min(40,+$('#mh').value||15)),m=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)m.push(x<P.w&&y<P.h?P.map[y*P.w+x]:0);P.w=w;P.h=h;P.map=m;rr()}
+$('#mw').onchange=$('#mh').onchange=rs;
+/* ファイル操作 */
+const SL=()=>SLC,dl=(n,t,ty)=>{const a=el('a');a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;a.click()};
+$('#bp').onclick=play;$('#bs').onclick=stopG;
+$('#b1').onclick=()=>{const n=prompt('保存名',P.title);if(!n)return;const s=SL();s[n]={d:JSON.stringify({p:P,a:AS}),t:new Date().toLocaleString()};LS.s('rpgbm_s',JSON.stringify(s));tip('💾 保存しました: '+n)};
+function loadDlg(){const s=SL(),b=$('#dgb');b.innerHTML='';Object.keys(s).forEach(n=>{const r=el('div','row',`<b>${esc(n)}</b><small>${s[n].t}</small>`),l=el('button',0,'読込'),x=el('button','r','削除');l.onclick=()=>{loadObj(JSON.parse(s[n].d));$('#dg').close()};x.onclick=()=>{delete s[n];LS.s('rpgbm_s',JSON.stringify(s));loadDlg()};r.append(l,x);b.append(r)});if(!b.children.length)b.textContent='保存データはありません';if(!$('#dg').open)$('#dg').showModal()}
+$('#b2').onclick=loadDlg;$('#dc').onclick=()=>$('#dg').close();
+$('#b3').onclick=()=>dl((P.title||'rpg')+'.json',JSON.stringify({p:P,a:AS}),'application/json');
+$('#b4').onclick=()=>$('#fi').click();$('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{loadObj(JSON.parse(r.result));tip('読み込みました')}catch(x){alert('読み込めないファイルです')}};r.readAsText(f);e.target.value=''};
+function gameHTML(P){const dp=$('#dp').outerHTML.replace('style="display: flex;"','');const h=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(P.title)}</title><style>body{margin:0;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;font-family:sans-serif}canvas{width:min(100vw,calc(100vh*${P.w}/${P.h}));display:block;background:#000}#dp{display:flex;justify-content:space-between;width:min(100vw,480px);margin:8px}#dp button{width:52px;height:44px;font-size:18px;border:0;border-radius:8px;background:#3b4268;color:#fff}</style></head><body><canvas id=c width=${P.w*32} height=${P.h*32}></canvas><button id=st style="margin:8px;padding:8px 24px;font-size:16px">▶ START</button>${dp.replace('<div id="dp"','<div id="dp"')}<script>${Engine.toString()}\n${bindDp.toString()}\nconst P=${JSON.stringify(P).replace(/</g,'\\u003c')};let e;function go(){e&&e.stop();e=Engine(document.getElementById('c'),P,{restart:go})}document.getElementById('st').onclick=function(){this.remove();go()};bindDp(document.getElementById('dp'),()=>e);<\/script></body></html>`;return h}
+$('#b5').onclick=()=>{dl((P.title||'game')+'.html',gameHTML({...P,as:AS}),'text/html');tip('🌐 素材込みの単体HTMLを書き出しました')};
+function undo(){if(hist.length>1){hist.pop();P=JSON.parse(hist[hist.length-1]);R();LS.s('rpgbm_a',hist[hist.length-1])}}
+$('#b6').onclick=undo;addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='z'&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();undo()}});
+$('#b7').onclick=()=>{if(confirm('サンプルを読み込みます(現在の作品は自動保存で残ります)'))setP(sample())};
+$('#b8').onclick=()=>{if(confirm('新規作成しますか?'))setP(blank())};
+$('#b9').onclick=()=>alert('【使い方】\n1. 左のブロックをクリック/ドラッグして、中央のスクリプトへ組み立てます\n2. 右のマップをクリック/ドラッグで描画(タイル選択)。「📍選択中を配置」でオブジェクトを置けます\n3. 「▶実行」で試遊(矢印/WASD移動、Spaceで話しかけ)\n4. 💾でブラウザに保存(変更は自動保存されます)。⬇JSONでファイル保存\n5. 🌐HTML出力で、単体で遊べるゲームを書き出せます\n\n・文章中の {変数名} はその値に置き換わります(例 {ゴールド}, {HP})\n・条件欄の「距離」はプレイヤーとの距離です\n・上級者向け: JSブロックで vars / me / pl / g(say, toast, setHp, tile …)が使えます\n・ブロックの⧉で複製、✕で削除、Ctrl+Zで元に戻す');
+function blank(){const w=20,h=15,m=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)m.push(x==0||y==0||x==w-1||y==h-1?4:0);return{title:'新しいゲーム',w,h,hp:3,map:m,objs:[{n:'勇者',e:'🧙',x:2,y:2,solid:0,s:[[mk('start'),mk('toast','矢印キーで移動')]]}]}}
+function sample(){const p=blank(),w=p.w;for(let y=0;y<p.h;y++)for(let x=0;x<w;x++){if(x>=13&&x<=16&&y>=9&&y<=12)p.map[y*w+x]=2;else if(x&&y&&x<w-1&&y<p.h-1&&(x*7+y*13)%17==0)p.map[y*w+x]=4}
+const C=(b,...k)=>(b.c.push(...k),b),E=(b,k1,k2)=>(b.c.push(...k1),b.e.push(...k2),b);
+p.title='サンプルRPG';p.objs[0].s=[[mk('start'),mk('set','ゴールド',0),mk('set','鍵',0),mk('toast','矢印/WASDで移動・Spaceで話しかける')]];
+p.objs.push({n:'村人',e:'👩',x:5,y:3,solid:1,s:[[mk('talk'),mk('say','ようこそ!東に宝箱があるよ。'),mk('ask','鍵がほしい?','はい','いいえ',''),C(mk('if','答え','=',1),mk('say','これを持っていきな!'),mk('add','鍵',1),mk('snd','ポ'))]]},
+{n:'スライム',e:'👹',x:14,y:5,solid:0,s:[[mk('start'),C(mk('forever'),mk('chase',1),mk('wait',0.6))],[mk('touch'),mk('hp',-1),mk('snd','ダメージ'),mk('toast','HP -1!'),mk('goto',14,5)]]},
+{n:'宝箱',e:'📦',x:17,y:3,solid:1,s:[[mk('talk'),E(mk('ifelse','鍵','>',0),[mk('say','開いた!宝は {ゴールド} G分だ!'),mk('clear')],[mk('say','鍵がかかっている…')])]]},
+{n:'コイン',e:'💎',x:8,y:10,solid:0,s:[[mk('touch'),mk('add','ゴールド',10),mk('snd','ピ'),mk('hide')]]});return p}
+/* ===== 拡張: IndexedDB保存 / 素材 / ZIP ===== */
+const DB={o:new Promise(r=>{try{const q=indexedDB.open('rpgbm',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}}),
+async g(k){const d=await this.o;return d?new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}):LS.g(k)},
+async s(k,v){const d=await this.o;if(!d){LS.s(k,v);return}return new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>r();t.onerror=()=>r()})}};
+const _s=LS.s;LS.s=(k,v)=>{if(k=='rpgbm_a'){clearTimeout(LS.h);LS.h=setTimeout(()=>DB.s('a',JSON.stringify({p:JSON.parse(v),a:AS})),500)}else if(k=='rpgbm_s')DB.s('s',v);else _s(k,v)};
+function loadObj(o){const p=o.p||o;if(!p.objs||!p.map)throw 0;AS=o.p?o.a||{}:{};IMC={};setP(p);pal()}
+const d2b=d=>{const s=atob(d.split(',')[1]),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b};
+const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?3988292384^c>>>1:c>>>1;t[n]=c}return b=>{let c=-1;for(const x of b)c=t[(c^x)&255]^c>>>8;return(c^-1)>>>0}})();
+function zip(files){const enc=new TextEncoder(),ch=[],cd=[],u16=v=>[v&255,v>>8&255],u32=v=>[v&255,v>>8&255,v>>16&255,v>>>24&255];let off=0;
+files.forEach(f=>{const n=enc.encode(f.n),c=CRC(f.b),L=f.b.length,h=[80,75,3,4,...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(33),...u32(c),...u32(L),...u32(L),...u16(n.length),...u16(0)];
+ch.push(new Uint8Array(h),n,f.b);cd.push(new Uint8Array([80,75,1,2,...u16(20),...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(33),...u32(c),...u32(L),...u32(L),...u16(n.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),n);off+=h.length+n.length+L});
+const cl=cd.reduce((s,x)=>s+x.length,0);return new Blob([...ch,...cd,new Uint8Array([80,75,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cl),...u32(off),0,0])],{type:'application/zip'})}
+$('#bz').onclick=()=>{const fn=n=>n.replace(/[^\w.\-]/g,'_'),A2={},F=[],en=new TextEncoder();Object.keys(AS).forEach(n=>{A2[n]={t:AS[n].t,d:'assets/'+fn(n)};F.push({n:'assets/'+fn(n),b:d2b(AS[n].d)})});
+F.unshift({n:'index.html',b:en.encode(gameHTML({...P,as:A2}))},{n:'project.json',b:en.encode(JSON.stringify({p:P,a:AS}))},{n:'README.txt',b:en.encode('index.html をブラウザで開くと遊べます(assetsフォルダと同じ場所に置いてください)。\nproject.json は RPGブロックメーカーの「⬆JSON」で読み込むと編集を再開できます。')});
+dl((P.title||'game')+'.zip',zip(F),'application/zip');tip('📦 ZIPを書き出しました(index.html / assets / project.json)')};
+function agl(){const b=$('#agb');b.innerHTML='';Object.keys(AS).forEach(n=>{const a=AS[n],r=el('div','row'),x=el('button','r','削除');if(a.t=='i')r.append(Object.assign(el('img'),{src:a.d,style:'height:36px'}));else r.append('🎵');r.append(' '+n+' ');
+if(a.t=='a'){const p=el('button',0,'▶ 試聴');let u;p.onclick=()=>{if(u){u.pause();u=0}else{u=new Audio(a.d);u.play()}};r.append(p)}
+x.onclick=()=>{delete AS[n];delete IMC[n];pal();agl();rr()};r.append(x);b.append(r)});if(!b.children.length)b.textContent='素材がありません';if(!$('#ag').open)$('#ag').showModal()}
+$('#ba').onclick=agl;$('#ac').onclick=()=>$('#ag').close();$('#ai').onclick=()=>$('#af').click();
+$('#af').onchange=e=>{[...e.target.files].forEach(f=>{const t=f.type.startsWith('image')?'i':f.type.startsWith('audio')?'a':0;if(!t)return;const r=new FileReader();r.onload=()=>{let n=f.name.replace(/[^\w.\-]/g,'_');while(AS[n])n='_'+n;AS[n]={t,d:r.result};delete IMC[n];pal();agl();rr()};r.readAsDataURL(f)});e.target.value=''};
+$('#bq').onclick=()=>{DB.s('q',JSON.stringify({p:P,a:AS})).then(()=>tip('⚡ 一時保存しました'))};
+$('#br').onclick=async()=>{const q=await DB.g('q');if(!q)return tip('一時保存がありません');loadObj(JSON.parse(q));tip('⚡ 一時保存から復元しました')};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='s'){e.preventDefault();$('#bq').click()}});
+(async()=>{try{SLC=JSON.parse(await DB.g('s')||'{}')}catch(e){}let o;try{o=JSON.parse(await DB.g('a'))}catch(e){}try{if(!o)throw 0;loadObj(o)}catch(e){setP(sample())}})();
+pal();
+</script></body></html>
